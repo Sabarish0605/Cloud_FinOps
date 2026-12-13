@@ -3,7 +3,7 @@ import os
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 
-import mysql.connector
+import pymysql
 from kafka import KafkaConsumer
 
 TOPIC = os.getenv("KAFKA_TOPIC", "api-usage-logs")
@@ -15,10 +15,10 @@ consumer = KafkaConsumer(
     enable_auto_commit=False,
     auto_offset_reset="earliest",
     value_deserializer=lambda value: json.loads(value.decode("utf-8")),
-    max_poll_records=100,
+    max_poll_records=10000,
 )
 
-db = mysql.connector.connect(
+db = pymysql.connect(
     host=os.getenv("MYSQL_HOST", "mysql"),
     user=os.getenv("MYSQL_USER", "finops_user"),
     password=os.getenv("MYSQL_PASSWORD", "finops_pass"),
@@ -32,9 +32,12 @@ known_teams = {row[0] for row in cursor.fetchall()}
 cursor.execute("SELECT service_id, team_id FROM services")
 service_teams = dict(cursor.fetchall())
 
-messages = consumer.poll(timeout_ms=5000, max_records=100)
-batch = [message for partition_messages in messages.values()
-         for message in partition_messages]
+messages = consumer.poll(timeout_ms=5000, max_records=10000)
+batch = [
+    message
+    for partition_messages in messages.values()
+    for message in partition_messages
+]
 
 clean_count = 0
 rejected_count = 0
@@ -47,8 +50,13 @@ try:
 
         try:
             required = (
-                "event_id", "event_ts", "team_id", "service_id",
-                "latency_ms", "status_code", "cost_usd",
+                "event_id",
+                "event_ts",
+                "team_id",
+                "service_id",
+                "latency_ms",
+                "status_code",
+                "cost_usd",
             )
 
             if not isinstance(event, dict):
@@ -69,7 +77,12 @@ try:
             )
             if event_time.tzinfo is None:
                 raise ValueError("event_ts must include a timezone")
-            event_time = event_time.astimezone(timezone.utc).replace(tzinfo=None)
+
+            event_time = (
+                event_time
+                .astimezone(timezone.utc)
+                .replace(tzinfo=None)
+            )
 
             if latency_ms < 0:
                 raise ValueError("latency_ms cannot be negative")
@@ -100,8 +113,13 @@ try:
                 VALUES (%s, %s, %s, %s, %s, %s, %s)
                 """,
                 (
-                    event_id, event_time, team_id, service_id,
-                    latency_ms, status_code, cost_usd,
+                    event_id,
+                    event_time,
+                    team_id,
+                    service_id,
+                    latency_ms,
+                    status_code,
+                    cost_usd,
                 ),
             )
             clean_count += 1
@@ -124,12 +142,64 @@ try:
             )
             rejected_count += 1
 
+    # Detect anomalies before committing, so the alerts are saved
+    # in the same transaction as the usage and rejected-event records.
+    cursor.execute(
+        """
+        INSERT INTO cost_anomaly_alerts
+            (team_id, service_id, spend_last_5_min,
+             budget_percent, error_percent, reason)
+        SELECT
+            u.team_id,
+            u.service_id,
+            SUM(u.cost_usd),
+            SUM(u.cost_usd) / t.hourly_budget_usd * 100,
+            AVG(u.status_code >= 500) * 100,
+            'Spend or error threshold exceeded'
+        FROM api_usage AS u
+        JOIN teams AS t ON u.team_id = t.team_id
+        WHERE u.event_ts >= UTC_TIMESTAMP() - INTERVAL 5 MINUTE
+          AND NOT EXISTS (
+              SELECT 1
+              FROM cost_anomaly_alerts AS a
+              WHERE a.team_id = u.team_id
+                AND a.service_id = u.service_id
+                AND a.detected_at >= UTC_TIMESTAMP() - INTERVAL 5 MINUTE
+          )
+        GROUP BY u.team_id, u.service_id, t.hourly_budget_usd
+        HAVING SUM(u.cost_usd) > t.hourly_budget_usd * 0.20
+            OR AVG(u.status_code >= 500) > 0.10
+        """
+    )
+    alert_count = cursor.rowcount
+    quality_pass = len(batch) == (
+        clean_count + rejected_count + duplicate_count
+    )
+
+    cursor.execute(
+        """
+        INSERT INTO etl_run_audit
+            (raw_count, clean_count, rejected_count,
+             duplicate_count, alert_count, quality_pass)
+        VALUES (%s, %s, %s, %s, %s, %s)
+        """,
+        (
+            len(batch),
+            clean_count,
+            rejected_count,
+            duplicate_count,
+            alert_count,
+            quality_pass,
+        ),
+    )
+    # Commit MySQL first; only then acknowledge messages in Kafka.
     db.commit()
     consumer.commit()
 
     print(
         f"Batch complete: raw={len(batch)}, clean={clean_count}, "
-        f"rejected={rejected_count}, duplicates={duplicate_count}",
+        f"rejected={rejected_count}, duplicates={duplicate_count}, "
+        f"alerts={alert_count}",
         flush=True,
     )
 
