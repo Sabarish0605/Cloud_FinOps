@@ -28,6 +28,7 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+
   producer:
     image: python:3.11-slim
     working_dir: /app
@@ -39,7 +40,9 @@ services:
       SCENARIO: normal
     volumes:
       - ./app:/app
-    command: sh -c "pip install kafka-python==2.0.2 && python producer.py"
+    command: sh -c "pip install --default-timeout=180 --retries=10 kafka-python==2.0.2 && python producer.py"
+    restart: unless-stopped
+
   consumer:
     image: python:3.11-slim
     working_dir: /app
@@ -55,6 +58,29 @@ services:
       MYSQL_DATABASE: finops
     volumes:
       - ./app:/app
-    command: sh -c "pip install kafka-python==2.0.2 mysql-connector-python==9.1.0 && python consumer.py"
+    command: sh -c "pip install --default-timeout=180 --retries=10 kafka-python==2.0.2 pymysql==1.1.1 && python consumer.py"
+
+  airflow:
+    image: apache/airflow:2.10.5-python3.11
+    depends_on:
+      - mysql
+      - kafka
+    ports:
+      - "8080:8080"
+    environment:
+      AIRFLOW__CORE__EXECUTOR: SequentialExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_TOPIC: api-usage-logs
+      MYSQL_HOST: mysql
+      MYSQL_USER: finops_user
+      MYSQL_PASSWORD: finops_pass
+      MYSQL_DATABASE: finops
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - ./app:/opt/airflow/app
+    command: bash -c "pip install --default-timeout=180 --retries=10 kafka-python==2.0.2 pymysql==1.1.1 && airflow standalone"
+
 volumes:
   mysql_data:
