@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cloud FinOps — Pipeline & Data Split Dashboard</title>
+  <title>Cloud FinOps Anomaly Monitor</title>
   <style>
     :root {
       --bg: #0b1120;
@@ -11,39 +11,45 @@
       --bg-card: #162033;
       --bg-hover: #1e293b;
       --border: #26334d;
-      --text: #e2e8f0;
+      --text: #f1f5f9;
       --text-muted: #94a3b8;
       --text-dim: #64748b;
       --green: #10b981;
       --green-bg: rgba(16, 185, 129, 0.14);
+      --green-border: rgba(16, 185, 129, 0.35);
       --red: #f43f5e;
       --red-bg: rgba(244, 63, 94, 0.14);
-      --amber: #f59e0b;
-      --amber-bg: rgba(245, 158, 11, 0.14);
+      --red-border: rgba(244, 63, 94, 0.45);
+      --yellow: #f59e0b;
+      --yellow-bg: rgba(245, 158, 11, 0.14);
+      --yellow-border: rgba(245, 158, 11, 0.38);
       --blue: #38bdf8;
       --blue-bg: rgba(56, 189, 248, 0.14);
-      --purple: #a78bfa;
-      --purple-bg: rgba(167, 139, 250, 0.14);
+      --blue-border: rgba(56, 189, 248, 0.35);
       --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
+
     body {
       background: var(--bg);
       color: var(--text);
       font-family: var(--sans);
-      font-size: 14px;
+      font-size: 15px;
       line-height: 1.5;
     }
 
     .container {
       max-width: 1440px;
       margin: 0 auto;
-      padding: 20px 24px 48px;
+      padding: 20px 28px 36px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
     }
 
-    /* Header & Control Bar */
+    /* Compact Header & Controls */
     .topbar {
       display: flex;
       flex-wrap: wrap;
@@ -53,61 +59,69 @@
       background: var(--bg-panel);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 16px 20px;
-      margin-bottom: 20px;
+      padding: 16px 22px;
+    }
+
+    .brand {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
     }
 
     .brand h1 {
-      font-size: 19px;
+      font-size: 22px;
       font-weight: 700;
       letter-spacing: -0.02em;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .brand p {
-      color: var(--text-muted);
-      font-size: 12.5px;
-      margin-top: 2px;
     }
 
     .pill {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 3px 10px;
+      gap: 7px;
+      padding: 4px 12px;
       border-radius: 999px;
-      font-size: 11.5px;
-      font-weight: 600;
+      font-size: 12.5px;
+      font-weight: 700;
       border: 1px solid transparent;
+      white-space: nowrap;
     }
-    .pill-green { background: var(--green-bg); color: var(--green); border-color: rgba(16,185,129,0.3); }
-    .pill-red { background: var(--red-bg); color: var(--red); border-color: rgba(244,63,94,0.3); }
-    .pill-amber { background: var(--amber-bg); color: var(--amber); border-color: rgba(245,158,11,0.3); }
-    .pill-blue { background: var(--blue-bg); color: var(--blue); border-color: rgba(56,189,248,0.3); }
-    .pill-purple { background: var(--purple-bg); color: var(--purple); border-color: rgba(167,139,250,0.3); }
-    .pill-muted { background: rgba(148,163,184,0.12); color: var(--text-muted); border-color: var(--border); }
+    .pill-green { background: var(--green-bg); color: var(--green); border-color: var(--green-border); }
+    .pill-red { background: var(--red-bg); color: var(--red); border-color: var(--red-border); }
+    .pill-yellow { background: var(--yellow-bg); color: var(--yellow); border-color: var(--yellow-border); }
+    .pill-blue { background: var(--blue-bg); color: var(--blue); border-color: var(--blue-border); }
+    .pill-muted { background: rgba(148, 163, 184, 0.12); color: var(--text-muted); border-color: var(--border); }
 
     .dot {
-      width: 8px;
-      height: 8px;
+      width: 9px;
+      height: 9px;
       border-radius: 50%;
       background: currentColor;
+      flex-shrink: 0;
     }
-    .dot-pulse {
-      animation: pulse 1.6s infinite;
-    }
+    .dot-pulse { animation: pulse 1.6s infinite; }
     @keyframes pulse {
       0%, 100% { opacity: 1; transform: scale(1); }
       50% { opacity: 0.45; transform: scale(1.25); }
     }
 
+    .producer-dot-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      padding-left: 4px;
+    }
+    .producer-dot-status.active { color: var(--green); }
+    .producer-dot-status.offline { color: var(--red); }
+
     .controls {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
     }
 
     .scenario-switch {
@@ -123,15 +137,16 @@
       border: 1px solid var(--border);
       background: var(--bg-card);
       color: var(--text);
-      padding: 8px 14px;
-      border-radius: 8px;
-      font-size: 12.5px;
+      padding: 8px 15px;
+      border-radius: 9px;
+      font-size: 13.5px;
       font-weight: 600;
       cursor: pointer;
       transition: all 0.15s ease;
       display: inline-flex;
       align-items: center;
       gap: 6px;
+      white-space: nowrap;
     }
     .btn:hover { background: var(--bg-hover); border-color: #3b4f75; }
     .btn:disabled { opacity: 0.55; cursor: not-allowed; }
@@ -163,268 +178,192 @@
 
     .btn-danger-outline {
       color: var(--red);
-      border-color: rgba(244,63,94,0.35);
-      background: rgba(244,63,94,0.06);
+      border-color: rgba(244, 63, 94, 0.35);
+      background: rgba(244, 63, 94, 0.06);
     }
-    .btn-danger-outline:hover { background: rgba(244,63,94,0.16); }
+    .btn-danger-outline:hover { background: rgba(244, 63, 94, 0.16); }
 
-    .toggle-wrap {
+    .subtle-toggles {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
-      padding: 6px 12px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      background: var(--bg);
+      gap: 10px;
+      margin-left: 4px;
+      padding-left: 12px;
+      border-left: 1px solid var(--border);
+    }
+
+    .toggle-mini {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
       font-size: 12px;
       color: var(--text-muted);
       cursor: pointer;
       user-select: none;
     }
-    .toggle-wrap input { accent-color: var(--green); cursor: pointer; }
+    .toggle-mini input { accent-color: var(--green); cursor: pointer; }
 
-    /* Sub-toolbar for test injections & status */
-    .subbar {
+    /* Compact Inject Test Data Row */
+    .inject-bar {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 20px;
-      padding: 10px 16px;
+      gap: 10px;
       background: var(--bg-panel);
       border: 1px solid var(--border);
-      border-radius: 10px;
+      border-radius: 12px;
+      padding: 10px 18px;
+    }
+    .inject-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-right: 4px;
+    }
+    .btn-compact {
+      padding: 5px 12px;
       font-size: 12.5px;
+      border-radius: 7px;
+      background: var(--bg);
     }
 
-    .subbar-group {
-      display: flex;
-      flex-wrap: wrap;
+    /* 4-Step Pipeline Summary */
+    .pipeline-row {
+      display: grid;
+      grid-template-columns: 1fr 28px 1fr 28px 1fr 28px 1fr;
       align-items: center;
       gap: 8px;
     }
 
-    /* Section Panels */
-    .panel {
+    .step-arrow {
+      text-align: center;
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--text-dim);
+      user-select: none;
+    }
+
+    .pipe-card {
       background: var(--bg-panel);
       border: 1px solid var(--border);
       border-radius: 14px;
       padding: 18px 20px;
-      margin-bottom: 20px;
-    }
-
-    .panel-header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 14px;
-    }
-    .panel-title {
-      font-size: 15px;
-      font-weight: 700;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .panel-subtitle {
-      font-size: 12px;
-      color: var(--text-muted);
-    }
-
-    /* Visual Pipeline & Data Split Diagram */
-    .flow-grid {
-      display: grid;
-      grid-template-columns: 230px 64px 230px 74px 1fr;
-      align-items: stretch;
-      gap: 0;
-      overflow-x: auto;
-      padding: 6px 0;
-    }
-
-    .flow-col {
+      min-height: 128px;
       display: flex;
       flex-direction: column;
-      justify-content: center;
-      gap: 12px;
-    }
-
-    .flow-node {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 13px 14px;
-      position: relative;
+      justify-content: space-between;
       transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
     }
-    .flow-node.clickable { cursor: pointer; }
-    .flow-node.clickable:hover {
+
+    .pipe-card.clickable { cursor: pointer; }
+    .pipe-card.clickable:hover {
       transform: translateY(-2px);
       border-color: #4b628f;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
-    }
-    .flow-node.selected {
-      outline: 2px solid var(--blue);
-      outline-offset: 1px;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
     }
 
-    .flow-node .node-tag {
-      font-size: 10.5px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: var(--text-dim);
-      margin-bottom: 4px;
-    }
-    .flow-node .node-title {
-      font-size: 14px;
-      font-weight: 700;
-      margin-bottom: 4px;
+    .pipe-card.card-kafka { border-top: 3px solid var(--blue); }
+    .pipe-card.card-clean { border-top: 3px solid var(--green); }
+    .pipe-card.card-rejected { border-top: 3px solid var(--yellow); }
+    .pipe-card.card-alerts { border-top: 3px solid var(--red); }
+
+    .pipe-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 6px;
+      gap: 8px;
     }
-    .flow-node .node-metric {
-      font-family: var(--mono);
-      font-size: 21px;
+    .pipe-title {
+      font-size: 14.5px;
       font-weight: 700;
-      margin: 4px 0;
+      color: var(--text);
     }
-    .flow-node .node-desc {
-      font-size: 11.5px;
-      color: var(--text-muted);
-    }
-
-    .node-green { border-left: 4px solid var(--green); }
-    .node-amber { border-left: 4px solid var(--amber); }
-    .node-blue { border-left: 4px solid var(--blue); }
-    .node-red { border-left: 4px solid var(--red); }
-    .node-purple { border-left: 4px solid var(--purple); }
-
-    .flow-connector {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 50px;
-    }
-    .flow-connector svg {
-      width: 100%;
-      height: 100%;
-      overflow: visible;
-    }
-
-    .split-branches {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 12px;
-    }
-
-    .mini-chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 5px;
-      margin-top: 8px;
-    }
-    .mini-chip {
+    .pipe-sub {
       font-family: var(--mono);
-      font-size: 10.5px;
-      padding: 2px 7px;
-      border-radius: 6px;
-      background: rgba(15, 23, 42, 0.75);
-      border: 1px solid var(--border);
-      color: var(--text-muted);
-    }
-
-    /* Ratio Stacked Bar */
-    .split-ratio-wrap {
-      margin-top: 14px;
-      padding-top: 12px;
-      border-top: 1px solid var(--border);
-    }
-    .split-ratio-bar {
-      height: 12px;
-      width: 100%;
-      border-radius: 999px;
-      background: var(--bg);
-      overflow: hidden;
-      display: flex;
-      margin: 8px 0;
-      border: 1px solid var(--border);
-    }
-    .ratio-seg-clean { background: var(--green); transition: width 0.3s ease; }
-    .ratio-seg-rejected { background: var(--amber); transition: width 0.3s ease; }
-    .ratio-seg-dup { background: var(--blue); transition: width 0.3s ease; }
-    .split-legend {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 16px;
       font-size: 12px;
       color: var(--text-muted);
     }
-    .legend-item { display: inline-flex; align-items: center; gap: 6px; }
-    .legend-box { width: 10px; height: 10px; border-radius: 3px; }
-
-    /* Two-column layout for Service Budgets & Timeline */
-    .grid-2 {
-      display: grid;
-      grid-template-columns: 1.2fr 1fr;
-      gap: 20px;
-      margin-bottom: 20px;
+    .pipe-metric-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 12px;
     }
-    @media (max-width: 1050px) {
-      .grid-2 { grid-template-columns: 1fr; }
-      .flow-grid { grid-template-columns: 1fr; gap: 12px; }
-      .flow-connector { display: none; }
+    .pipe-metric {
+      font-family: var(--mono);
+      font-size: 32px;
+      font-weight: 700;
+      line-height: 1.1;
+    }
+    .metric-blue { color: var(--blue); }
+    .metric-green { color: var(--green); }
+    .metric-yellow { color: var(--yellow); }
+    .metric-red { color: var(--red); }
+
+    /* 4-Column Service Health Grid */
+    .section-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
     }
 
-    /* Service Cards */
     .service-grid {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 12px;
-    }
-    @media (max-width: 700px) {
-      .service-grid { grid-template-columns: 1fr; }
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
     }
 
     .service-card {
-      background: var(--bg-card);
+      background: var(--bg-panel);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 13px 14px;
+      border-radius: 14px;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
     }
     .service-card.is-anomaly {
-      border-color: rgba(244, 63, 94, 0.7);
-      background: linear-gradient(180deg, rgba(244, 63, 94, 0.12), var(--bg-card));
+      border-color: var(--red-border);
+      box-shadow: 0 0 20px rgba(244, 63, 94, 0.18);
+      background: linear-gradient(180deg, rgba(244, 63, 94, 0.1), var(--bg-panel));
     }
 
-    .svc-top {
+    .svc-header {
       display: flex;
-      align-items: flex-start;
+      align-items: center;
       justify-content: space-between;
       gap: 8px;
-      margin-bottom: 10px;
     }
-    .svc-name { font-weight: 700; font-size: 13.5px; }
-    .svc-team { font-size: 11.5px; color: var(--text-muted); font-family: var(--mono); }
+    .svc-name {
+      font-size: 15.5px;
+      font-weight: 700;
+      font-family: var(--mono);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
 
-    .meter-row {
-      margin-bottom: 8px;
-    }
+    .meter-block { display: flex; flex-direction: column; gap: 6px; }
     .meter-label {
       display: flex;
       justify-content: space-between;
-      font-size: 11.5px;
+      align-items: baseline;
+      font-size: 13px;
       color: var(--text-muted);
-      margin-bottom: 4px;
     }
-    .meter-label strong { color: var(--text); font-family: var(--mono); }
+    .meter-label strong {
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 13.5px;
+    }
     .meter-track {
       position: relative;
-      height: 8px;
+      height: 9px;
       background: var(--bg);
       border-radius: 999px;
       overflow: hidden;
@@ -444,89 +383,68 @@
       opacity: 0.75;
     }
 
-    .svc-stats {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-      margin-top: 10px;
-      padding-top: 8px;
-      border-top: 1px solid var(--border);
-      font-size: 11px;
-      color: var(--text-muted);
-    }
-    .svc-stats span b {
-      display: block;
-      color: var(--text);
-      font-family: var(--mono);
-      font-size: 12px;
-    }
-
-    /* Charts */
-    .chart-box {
-      background: var(--bg-card);
+    /* Live Table Explorer */
+    .table-panel {
+      background: var(--bg-panel);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px 14px;
-      margin-bottom: 12px;
-    }
-    .chart-box:last-child { margin-bottom: 0; }
-    .chart-title {
-      font-size: 12.5px;
-      font-weight: 600;
-      color: var(--text-muted);
-      margin-bottom: 8px;
-      display: flex;
-      justify-content: space-between;
+      border-radius: 14px;
+      padding: 18px 22px;
     }
 
-    /* Table Explorer */
+    .table-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
     .tabs {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
-      margin-bottom: 14px;
     }
     .tab-btn {
       background: var(--bg-card);
       border: 1px solid var(--border);
       color: var(--text-muted);
-      padding: 7px 12px;
-      border-radius: 8px;
-      font-size: 12.5px;
+      padding: 8px 14px;
+      border-radius: 9px;
+      font-size: 13.5px;
       font-weight: 600;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 7px;
+      gap: 8px;
+      transition: all 0.15s ease;
     }
+    .tab-btn:hover { background: var(--bg-hover); color: var(--text); }
     .tab-btn.active {
-      background: #1d4ed8;
+      background: #2563eb;
       border-color: #3b82f6;
       color: #fff;
     }
     .tab-count {
       font-family: var(--mono);
-      font-size: 11px;
-      padding: 1px 6px;
+      font-size: 12px;
+      padding: 1px 7px;
       border-radius: 999px;
       background: rgba(0, 0, 0, 0.28);
     }
 
-    .table-tools {
+    .table-filters {
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 10px;
+      gap: 8px;
     }
     .select-input {
       background: var(--bg);
       border: 1px solid var(--border);
       color: var(--text);
-      padding: 6px 10px;
-      border-radius: 7px;
-      font-size: 12.5px;
+      padding: 7px 11px;
+      border-radius: 8px;
+      font-size: 13px;
     }
 
     .table-wrap {
@@ -534,52 +452,48 @@
       border: 1px solid var(--border);
       border-radius: 10px;
       background: var(--bg);
-      max-height: 430px;
-      overflow-y: auto;
     }
     table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 12.5px;
+      font-size: 13.5px;
     }
     th, td {
       text-align: left;
-      padding: 9px 12px;
+      padding: 11px 14px;
       border-bottom: 1px solid #1a2438;
       white-space: nowrap;
     }
     th {
-      position: sticky;
-      top: 0;
       background: #131c2e;
       color: var(--text-muted);
-      font-size: 11px;
+      font-size: 12px;
       text-transform: uppercase;
       letter-spacing: 0.05em;
-      z-index: 1;
     }
+    tbody tr:last-child td { border-bottom: none; }
     tr:hover td { background: rgba(30, 41, 59, 0.45); }
     .mono { font-family: var(--mono); }
     .json-cell {
-      max-width: 420px;
+      max-width: 340px;
       overflow: hidden;
       text-overflow: ellipsis;
       font-family: var(--mono);
-      font-size: 11.5px;
-      color: var(--amber);
+      font-size: 12.5px;
+      color: var(--yellow);
     }
 
     /* Toast */
     .toast {
       position: fixed;
-      right: 22px;
-      bottom: 22px;
+      right: 24px;
+      bottom: 24px;
       background: #1e293b;
       border: 1px solid #3b82f6;
       color: #fff;
-      padding: 11px 16px;
+      padding: 12px 18px;
       border-radius: 10px;
-      font-size: 13px;
+      font-size: 13.5px;
       box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
       z-index: 50;
       opacity: 0;
@@ -588,27 +502,36 @@
       transition: all 0.2s ease;
     }
     .toast.show { opacity: 1; transform: translateY(0); }
+
+    @media (max-width: 1100px) {
+      .pipeline-row { grid-template-columns: 1fr 1fr; gap: 12px; }
+      .step-arrow { display: none; }
+      .service-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 640px) {
+      .pipeline-row, .service-grid { grid-template-columns: 1fr; }
+      .subtle-toggles { border-left: none; padding-left: 0; margin-left: 0; }
+    }
   </style>
 </head>
 <body>
   <div class="container">
-    <!-- Top Control Bar -->
+    <!-- 1. Compact Header & Controls -->
     <header class="topbar">
       <div class="brand">
-        <h1>
-          Cloud FinOps Pipeline Control &amp; Data Split
-          <span id="scenarioBadge" class="pill pill-green">
-            <span class="dot dot-pulse"></span>
-            <span id="scenarioBadgeText">NORMAL</span>
-          </span>
-        </h1>
-        <p>
-          Switch Normal vs Anomaly traffic, trigger or auto-run ETL batches, and inspect how every event is routed and stored across MySQL — zero SQL queries needed.
-        </p>
+        <h1>Cloud FinOps Anomaly Monitor</h1>
+        <span id="scenarioBadge" class="pill pill-green">
+          <span class="dot dot-pulse"></span>
+          <span id="scenarioBadgeText">NORMAL</span>
+        </span>
+        <span id="producerStatus" class="producer-dot-status offline">
+          <span class="dot"></span>
+          <span id="producerStatusText">Producer: Checking...</span>
+        </span>
       </div>
 
       <div class="controls">
-        <div class="scenario-switch" title="Controls pipeline_control.scenario read by producer.py">
+        <div class="scenario-switch" title="Switches producer mode in pipeline_control">
           <button id="btnNormal" class="btn btn-scenario active-normal" onclick="setScenario('normal')">
             Normal Mode
           </button>
@@ -621,264 +544,130 @@
           Run ETL Batch Now
         </button>
 
-        <label class="toggle-wrap" title="Automatically consume Kafka batches every 15s">
-          <input type="checkbox" id="autoEtlToggle" checked onchange="toggleAutoEtl(this.checked)" />
-          Auto-ETL (15s)
-        </label>
+        <button class="btn btn-danger-outline" onclick="resetDemo()">
+          Clear Demo Logs
+        </button>
 
-        <label class="toggle-wrap" title="Refresh dashboard visuals every 4s">
-          <input type="checkbox" id="autoRefreshToggle" checked onchange="toggleAutoRefresh(this.checked)" />
-          Live UI (4s)
-        </label>
+        <div class="subtle-toggles">
+          <label class="toggle-mini" title="Automatically consume Kafka batches every 15s">
+            <input type="checkbox" id="autoEtlToggle" checked onchange="toggleAutoEtl(this.checked)" />
+            Auto-ETL (15s)
+          </label>
+          <label class="toggle-mini" title="Refresh dashboard UI every 4s">
+            <input type="checkbox" id="autoRefreshToggle" checked onchange="toggleAutoRefresh(this.checked)" />
+            Live UI (4s)
+          </label>
+        </div>
       </div>
     </header>
 
-    <!-- Sub-bar: Producer Heartbeat + Data Split Test Injections -->
-    <div class="subbar">
-      <div class="subbar-group">
-        <span id="producerStatusPill" class="pill pill-muted">
-          <span class="dot"></span> Checking Producer...
-        </span>
-        <span class="pill pill-muted" id="producerCounterPill">Sent: 0 events</span>
-        <span class="pill pill-muted" id="autoEtlStatusPill">Auto-ETL: waiting</span>
-        <span class="pill pill-muted" id="lastSyncPill">UTC: --</span>
-      </div>
-
-      <div class="subbar-group">
-        <span style="color: var(--text-muted); font-weight: 600;">Test Data Split:</span>
-        <button class="btn" onclick="injectEvent('invalid_negative_cost')">+ Invalid Cost</button>
-        <button class="btn" onclick="injectEvent('invalid_unknown_team')">+ Unknown Team</button>
-        <button class="btn" onclick="injectEvent('invalid_missing_field')">+ Missing Field</button>
-        <button class="btn" onclick="injectEvent('duplicate_last')">+ Duplicate Event</button>
-        <button class="btn btn-danger-outline" onclick="resetDemo()">Clear Demo Logs</button>
-      </div>
+    <!-- Compact Test Injection Strip -->
+    <div class="inject-bar">
+      <span class="inject-label">Inject Test Data:</span>
+      <button class="btn btn-compact" onclick="injectEvent('invalid_negative_cost')">+ Invalid Cost</button>
+      <button class="btn btn-compact" onclick="injectEvent('invalid_unknown_team')">+ Unknown Team</button>
+      <button class="btn btn-compact" onclick="injectEvent('invalid_missing_field')">+ Missing Field</button>
+      <button class="btn btn-compact" onclick="injectEvent('duplicate_last')">+ Duplicate Event</button>
     </div>
 
-    <!-- Visual 1: End-to-End Storage & Data Nature Split -->
-    <section class="panel">
-      <div class="panel-header">
-        <div>
-          <div class="panel-title">How Data Is Split &amp; Stored by Nature</div>
-          <div class="panel-subtitle">
-            Click any storage table node below to inspect its live MySQL rows without writing SQL.
-          </div>
+    <!-- 2. Simple 4-Step Pipeline Summary -->
+    <section class="pipeline-row">
+      <div class="pipe-card card-kafka">
+        <div class="pipe-top">
+          <span class="pipe-title">1. Kafka Stream</span>
+          <span class="pipe-sub">api-usage-logs</span>
         </div>
-        <div id="qualityBadge" class="pill pill-muted">Quality Reconciliation: --</div>
-      </div>
-
-      <div class="flow-grid">
-        <!-- Source: Producer & Kafka -->
-        <div class="flow-col">
-          <div class="flow-node">
-            <div class="node-tag">1. Ingestion Stream</div>
-            <div class="node-title">
-              Kafka Topic
-              <span class="pill pill-blue" style="font-size:10px;">api-usage-logs</span>
-            </div>
-            <div class="node-metric" id="nodeRawCount">0</div>
-            <div class="node-desc">
-              Total raw events polled across <span id="nodeRunCount" class="mono">0</span> ETL batches.
-              Producer emits every 0.5s.
-            </div>
-          </div>
-        </div>
-
-        <!-- Connector 1 -->
-        <div class="flow-connector">
-          <svg viewBox="0 0 64 120" preserveAspectRatio="none">
-            <path d="M 4 60 L 58 60" stroke="#38bdf8" stroke-width="2.5" stroke-dasharray="5 4" fill="none" />
-            <polygon points="56,54 64,60 56,66" fill="#38bdf8" />
-          </svg>
-        </div>
-
-        <!-- Validator: Consumer / Airflow -->
-        <div class="flow-col">
-          <div class="flow-node node-purple clickable" onclick="selectTableTab('etl_run_audit', this)">
-            <div class="node-tag">2. ETL Classifier</div>
-            <div class="node-title">
-              consumer.py
-              <span class="pill pill-purple" style="font-size:10px;">Airflow / Auto</span>
-            </div>
-            <div class="node-metric" id="nodeLatestBatch">raw: 0</div>
-            <div class="node-desc" id="nodeLatestBatchDesc">
-              Validates schema, team/service ownership, non-negative cost &amp; latency, and deduplicates <code>event_id</code>.
-            </div>
-            <div class="mini-chips">
-              <span class="mini-chip">etl_run_audit</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Connector 2 (3-way split SVG) -->
-        <div class="flow-connector">
-          <svg viewBox="0 0 74 220" preserveAspectRatio="none">
-            <path d="M 0 110 C 35 110, 35 35, 70 35" stroke="#10b981" stroke-width="2.5" fill="none" />
-            <path d="M 0 110 L 70 110" stroke="#f59e0b" stroke-width="2.5" fill="none" />
-            <path d="M 0 110 C 35 110, 35 185, 70 185" stroke="#38bdf8" stroke-width="2.5" fill="none" />
-          </svg>
-        </div>
-
-        <!-- Destination Split Targets -->
-        <div class="split-branches">
-          <!-- Branch 1: Valid -> api_usage -->
-          <div class="flow-node node-green clickable" onclick="selectTableTab('api_usage', this)">
-            <div class="node-tag">3A. Valid Events</div>
-            <div class="node-title">
-              api_usage
-              <span class="pill pill-green" id="nodeCleanCost">$0.00</span>
-            </div>
-            <div class="node-metric" id="nodeCleanCount">0</div>
-            <div class="node-desc">Clean events stored &amp; partitioned by team and service.</div>
-            <div class="mini-chips" id="serviceMiniChips"></div>
-          </div>
-
-          <!-- Branch 2: Invalid -> rejected_events -->
-          <div class="flow-node node-amber clickable" onclick="selectTableTab('rejected_events', this)">
-            <div class="node-tag">3B. Invalid / Bad Payload</div>
-            <div class="node-title">
-              rejected_events
-              <span class="pill pill-amber">Quarantine</span>
-            </div>
-            <div class="node-metric" id="nodeRejectedCount">0</div>
-            <div class="node-desc">Malformed JSON, negative cost/latency, unknown team, or missing fields.</div>
-            <div class="mini-chips" id="rejectionReasonChips">
-              <span class="mini-chip">No rejections</span>
-            </div>
-          </div>
-
-          <!-- Branch 3: Duplicates -> Skipped -->
-          <div class="flow-node node-blue clickable" onclick="selectTableTab('etl_run_audit', this)">
-            <div class="node-tag">3C. Idempotency Guard</div>
-            <div class="node-title">
-              Duplicates Skipped
-              <span class="pill pill-blue">Audit Only</span>
-            </div>
-            <div class="node-metric" id="nodeDupCount">0</div>
-            <div class="node-desc">Matching <code>event_id</code> already in <code>api_usage</code>; dropped to avoid double-billing.</div>
-          </div>
-
-          <!-- Branch 4: Anomaly Alerts -> cost_anomaly_alerts -->
-          <div class="flow-node node-red clickable" onclick="selectTableTab('cost_anomaly_alerts', this)">
-            <div class="node-tag">4. 5-Min Window Detector</div>
-            <div class="node-title">
-              cost_anomaly_alerts
-              <span class="pill pill-red">&gt;20% Budget or &gt;10% Err</span>
-            </div>
-            <div class="node-metric" id="nodeAlertCount">0</div>
-            <div class="node-desc">Triggered when a service breaches 5-min spend or 5xx error threshold.</div>
-          </div>
+        <div class="pipe-metric-row">
+          <span class="pipe-metric metric-blue" id="nodeRawCount">0</span>
+          <span class="pipe-sub">total received</span>
         </div>
       </div>
 
-      <!-- Proportional Split Bar -->
-      <div class="split-ratio-wrap">
-        <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--text-muted);">
-          <span><strong>Cumulative Event Nature Split</strong> (from <code>etl_run_audit</code>)</span>
-          <span id="splitFormulaText" class="mono">0 raw = 0 clean + 0 rejected + 0 duplicate</span>
+      <div class="step-arrow">&rarr;</div>
+
+      <div class="pipe-card card-clean clickable" onclick="selectTableTab('api_usage')">
+        <div class="pipe-top">
+          <span class="pipe-title">2. Clean Events</span>
+          <span class="pipe-sub">api_usage</span>
         </div>
-        <div class="split-ratio-bar">
-          <div id="barClean" class="ratio-seg-clean" style="width: 100%"></div>
-          <div id="barRejected" class="ratio-seg-rejected" style="width: 0%"></div>
-          <div id="barDup" class="ratio-seg-dup" style="width: 0%"></div>
+        <div class="pipe-metric-row">
+          <span class="pipe-metric metric-green" id="nodeCleanCount">0</span>
+          <span class="pill pill-green mono" id="nodeCleanCost">$0.00</span>
         </div>
-        <div class="split-legend">
-          <span class="legend-item"><span class="legend-box" style="background:var(--green)"></span> Clean (<code>api_usage</code>): <strong id="pctClean">0%</strong></span>
-          <span class="legend-item"><span class="legend-box" style="background:var(--amber)"></span> Rejected (<code>rejected_events</code>): <strong id="pctRejected">0%</strong></span>
-          <span class="legend-item"><span class="legend-box" style="background:var(--blue)"></span> Duplicates (dropped): <strong id="pctDup">0%</strong></span>
+      </div>
+
+      <div class="step-arrow">&rarr;</div>
+
+      <div class="pipe-card card-rejected clickable" onclick="selectTableTab('rejected_events')">
+        <div class="pipe-top">
+          <span class="pipe-title">3. Quarantined</span>
+          <span class="pipe-sub">rejected_events</span>
+        </div>
+        <div class="pipe-metric-row">
+          <span class="pipe-metric metric-yellow" id="nodeRejectedCount">0</span>
+          <span class="pill pill-blue mono" id="nodeDupBadge">Dup Skipped: 0</span>
+        </div>
+      </div>
+
+      <div class="step-arrow">&rarr;</div>
+
+      <div class="pipe-card card-alerts clickable" onclick="selectTableTab('cost_anomaly_alerts')">
+        <div class="pipe-top">
+          <span class="pipe-title">4. Anomaly Alerts</span>
+          <span class="pipe-sub">cost_anomaly_alerts</span>
+        </div>
+        <div class="pipe-metric-row">
+          <span class="pipe-metric metric-red" id="nodeAlertCount">0</span>
+          <span class="pipe-sub">&gt;20% budget / &gt;10% err</span>
         </div>
       </div>
     </section>
 
-    <!-- Visual 2 & 3: Service Budget Breakdown + Timeline Charts -->
-    <div class="grid-2">
-      <!-- Service Breakdown -->
-      <section class="panel" style="margin-bottom:0;">
-        <div class="panel-header">
-          <div>
-            <div class="panel-title">Service Storage &amp; 5-Min Anomaly Thresholds</div>
-            <div class="panel-subtitle">
-              White marker = threshold (20% of team hourly budget in 5m, or 10% 5xx error rate)
-            </div>
-          </div>
-        </div>
-        <div class="service-grid" id="serviceCards"></div>
-      </section>
-
-      <!-- Live Charts -->
-      <section class="panel" style="margin-bottom:0;">
-        <div class="panel-header">
-          <div>
-            <div class="panel-title">Cost &amp; Batch Split Trends</div>
-            <div class="panel-subtitle">Last 20 minutes of clean spend &amp; last 10 ETL batches</div>
-          </div>
-        </div>
-
-        <div class="chart-box">
-          <div class="chart-title">
-            <span>Spend &amp; 5xx Errors per Minute (UTC)</span>
-            <span id="timelineSummary" class="mono">--</span>
-          </div>
-          <svg id="timelineSvg" viewBox="0 0 500 130" style="width:100%; height:130px; display:block;"></svg>
-        </div>
-
-        <div class="chart-box">
-          <div class="chart-title">
-            <span>Last 10 ETL Runs (Clean vs Rejected vs Duplicate)</span>
-            <span class="mono" style="font-size:11px;">etl_run_audit</span>
-          </div>
-          <svg id="runsSvg" viewBox="0 0 500 110" style="width:100%; height:110px; display:block;"></svg>
-        </div>
-      </section>
-    </div>
-
-    <!-- Visual 4: Live MySQL Table Explorer -->
-    <section class="panel">
-      <div class="panel-header">
-        <div>
-          <div class="panel-title">Live MySQL Table Explorer (No SQL Needed)</div>
-          <div class="panel-subtitle">Inspect live rows stored in each FinOps table.</div>
-        </div>
+    <!-- 3. Clean 4-Column Service Health Grid -->
+    <section>
+      <div class="section-title">
+        <span>Microservice Health (5-Minute Window)</span>
+        <span style="font-size:12.5px; font-weight:500;">White marker = anomaly threshold (20% budget / 10% error rate)</span>
       </div>
+      <div class="service-grid" id="serviceCards"></div>
+    </section>
 
-      <div class="tabs" id="tableTabs">
-        <button class="tab-btn active" data-table="cost_anomaly_alerts" onclick="selectTableTab('cost_anomaly_alerts', this)">
-          cost_anomaly_alerts <span class="tab-count" id="tabCount_cost_anomaly_alerts">0</span>
-        </button>
-        <button class="tab-btn" data-table="api_usage" onclick="selectTableTab('api_usage', this)">
-          api_usage <span class="tab-count" id="tabCount_api_usage">0</span>
-        </button>
-        <button class="tab-btn" data-table="rejected_events" onclick="selectTableTab('rejected_events', this)">
-          rejected_events <span class="tab-count" id="tabCount_rejected_events">0</span>
-        </button>
-        <button class="tab-btn" data-table="etl_run_audit" onclick="selectTableTab('etl_run_audit', this)">
-          etl_run_audit <span class="tab-count" id="tabCount_etl_run_audit">0</span>
-        </button>
-        <button class="tab-btn" data-table="services" onclick="selectTableTab('services', this)">
-          services &amp; budgets
-        </button>
-      </div>
+    <!-- 4. Simplified Live Table Viewer (4 Tabs, Default 10 Rows) -->
+    <section class="table-panel">
+      <div class="table-toolbar">
+        <div class="tabs" id="tableTabs">
+          <button class="tab-btn active" data-table="cost_anomaly_alerts" onclick="selectTableTab('cost_anomaly_alerts')">
+            Alerts (cost_anomaly_alerts) <span class="tab-count" id="tabCount_cost_anomaly_alerts">0</span>
+          </button>
+          <button class="tab-btn" data-table="api_usage" onclick="selectTableTab('api_usage')">
+            Clean Data (api_usage) <span class="tab-count" id="tabCount_api_usage">0</span>
+          </button>
+          <button class="tab-btn" data-table="rejected_events" onclick="selectTableTab('rejected_events')">
+            Rejected (rejected_events) <span class="tab-count" id="tabCount_rejected_events">0</span>
+          </button>
+          <button class="tab-btn" data-table="etl_run_audit" onclick="selectTableTab('etl_run_audit')">
+            Audit (etl_run_audit) <span class="tab-count" id="tabCount_etl_run_audit">0</span>
+          </button>
+        </div>
 
-      <div class="table-tools">
-        <div class="subbar-group">
-          <label for="serviceFilter" style="color:var(--text-muted); font-size:12px;">Filter by service:</label>
+        <div class="table-filters">
           <select id="serviceFilter" class="select-input" onchange="loadSelectedTable()">
-            <option value="">All services</option>
+            <option value="">All Services</option>
             <option value="fraud-scorer-api">fraud-scorer-api</option>
             <option value="checkout-api">checkout-api</option>
             <option value="login-api">login-api</option>
             <option value="recommendation-api">recommendation-api</option>
           </select>
           <select id="rowLimit" class="select-input" onchange="loadSelectedTable()">
+            <option value="10" selected>Latest 10 rows</option>
             <option value="25">Latest 25 rows</option>
-            <option value="50" selected>Latest 50 rows</option>
-            <option value="100">Latest 100 rows</option>
+            <option value="50">Latest 50 rows</option>
           </select>
         </div>
-        <button class="btn" onclick="refreshAll()">Refresh Now</button>
       </div>
 
       <div class="table-wrap">
-        <table id="dataTable">
+        <table>
           <thead id="tableHead"></thead>
           <tbody id="tableBody">
             <tr><td style="color:var(--text-muted);">Loading table data...</td></tr>
@@ -891,6 +680,51 @@
   <div id="toast" class="toast"></div>
 
   <script>
+    const SERVICE_ORDER = [
+      "fraud-scorer-api",
+      "checkout-api",
+      "login-api",
+      "recommendation-api",
+    ];
+
+    const TABLE_COLUMNS = {
+      cost_anomaly_alerts: [
+        { key: "alert_id", label: "ID", type: "id" },
+        { key: "detected_at", label: "Time" },
+        { key: "service_id", label: "Service" },
+        { key: "spend_last_5_min", label: "Spend (5m)", type: "usd" },
+        { key: "budget_percent", label: "Budget %", type: "pct" },
+        { key: "error_percent", label: "Error %", type: "pct" },
+        { key: "reason", label: "Reason" },
+      ],
+      api_usage: [
+        { key: "event_id", label: "Event ID", type: "short_id" },
+        { key: "event_ts", label: "Time" },
+        { key: "team_id", label: "Team" },
+        { key: "service_id", label: "Service" },
+        { key: "latency_ms", label: "Latency", type: "ms" },
+        { key: "status_code", label: "Status", type: "status" },
+        { key: "cost_usd", label: "Cost", type: "usd" },
+      ],
+      rejected_events: [
+        { key: "rejection_id", label: "ID", type: "id" },
+        { key: "rejected_at", label: "Time" },
+        { key: "event_id", label: "Event ID", type: "short_id" },
+        { key: "rejection_reason", label: "Reason" },
+        { key: "raw_payload", label: "Payload", type: "json" },
+      ],
+      etl_run_audit: [
+        { key: "run_id", label: "Run #", type: "id" },
+        { key: "run_at", label: "Time" },
+        { key: "raw_count", label: "Raw" },
+        { key: "clean_count", label: "Clean" },
+        { key: "rejected_count", label: "Rejected" },
+        { key: "duplicate_count", label: "Duplicates" },
+        { key: "alert_count", label: "Alerts" },
+        { key: "quality_pass", label: "Quality", type: "quality" },
+      ],
+    };
+
     let currentTable = "cost_anomaly_alerts";
     let refreshTimer = null;
 
@@ -919,7 +753,7 @@
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Failed to switch mode");
-        showToast(`Switched producer mode to ${scenario.toUpperCase()} (producer picks up within 5s)`);
+        showToast(`Switched mode to ${scenario.toUpperCase()}`);
         await refreshAll();
       } catch (err) {
         showToast(err.message, true);
@@ -929,12 +763,12 @@
     async function runEtlNow() {
       const btn = document.getElementById("btnRunEtl");
       btn.disabled = true;
-      btn.textContent = "Processing Batch...";
+      btn.textContent = "Running ETL...";
       try {
         const res = await fetch("/api/etl/run", { method: "POST" });
         const data = await res.json();
         if (data.status === "busy") {
-          showToast("An ETL batch is already running; try again in a moment.");
+          showToast("An ETL batch is already running; try again shortly.");
         } else if (data.status === "ok") {
           showToast(
             `ETL complete: raw=${data.raw_count}, clean=${data.clean_count}, rejected=${data.rejected_count}, dup=${data.duplicate_count}, alerts=${data.alert_count}`
@@ -959,7 +793,6 @@
           body: JSON.stringify({ enabled }),
         });
         showToast(`Auto-ETL ${enabled ? "enabled" : "paused"}`);
-        await refreshOverview();
       } catch (err) {
         showToast(err.message, true);
       }
@@ -981,21 +814,21 @@
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.message || data.error || "Injection failed");
-        showToast(`Sent ${kind} to Kafka. Click "Run ETL Batch Now" or wait for Auto-ETL to watch it split.`);
+        showToast(`Injected ${kind} into Kafka`);
       } catch (err) {
         showToast(err.message, true);
       }
     }
 
     async function resetDemo() {
-      if (!confirm("Clear api_usage, rejected_events, cost_anomaly_alerts, and etl_run_audit? Teams, budgets, and control mode stay intact.")) {
+      if (!confirm("Clear all demo logs (alerts, usage, rejected, and audit)?")) {
         return;
       }
       try {
         const res = await fetch("/api/demo/reset", { method: "POST" });
         const data = await res.json();
         if (!res.ok) throw new Error(data.message || "Reset failed");
-        showToast("Demo tables cleared.");
+        showToast("Demo logs cleared.");
         await refreshAll();
       } catch (err) {
         showToast(err.message, true);
@@ -1013,109 +846,43 @@
       document.getElementById("btnNormal").className = `btn btn-scenario ${!isAnomaly ? "active-normal" : ""}`;
       document.getElementById("btnAnomaly").className = `btn btn-scenario ${isAnomaly ? "active-anomaly" : ""}`;
 
-      const prodPill = document.getElementById("producerStatusPill");
+      const prodEl = document.getElementById("producerStatus");
+      const prodText = document.getElementById("producerStatusText");
       if (ctrl.producer_active) {
-        prodPill.className = "pill pill-green";
-        prodPill.innerHTML = `<span class="dot dot-pulse"></span> Producer Active (${ctrl.seconds_since_heartbeat}s ago)`;
+        prodEl.className = "producer-dot-status active";
+        prodText.textContent = "Producer: Active";
       } else {
-        prodPill.className = "pill pill-amber";
-        prodPill.innerHTML = `<span class="dot"></span> Producer Waiting / Offline`;
-      }
-      document.getElementById("producerCounterPill").textContent = `Producer Sent: ${ctrl.producer_sent_count.toLocaleString()} events`;
-
-      const auto = data.auto_etl;
-      document.getElementById("autoEtlToggle").checked = Boolean(auto.enabled);
-      const autoPill = document.getElementById("autoEtlStatusPill");
-      if (auto.enabled) {
-        autoPill.className = "pill pill-blue";
-        autoPill.textContent = auto.last_run_at ? `Auto-ETL ON (last: ${auto.last_run_at.replace(" UTC", "")})` : "Auto-ETL ON";
-      } else {
-        autoPill.className = "pill pill-muted";
-        autoPill.textContent = "Auto-ETL Paused";
+        prodEl.className = "producer-dot-status offline";
+        prodText.textContent = "Producer: Offline";
       }
 
-      document.getElementById("lastSyncPill").textContent = `Server: ${data.server_utc}`;
+      document.getElementById("autoEtlToggle").checked = Boolean(data.auto_etl.enabled);
     }
 
-    function renderPipelineSplit(data) {
+    function renderPipelineSummary(data) {
       const split = data.pipeline_split;
-      const services = data.services_breakdown;
-
       document.getElementById("nodeRawCount").textContent = split.total_raw.toLocaleString();
-      document.getElementById("nodeRunCount").textContent = split.total_runs.toLocaleString();
       document.getElementById("nodeCleanCount").textContent = split.total_clean.toLocaleString();
       document.getElementById("nodeCleanCost").textContent = `$${split.total_cost_usd.toFixed(2)}`;
       document.getElementById("nodeRejectedCount").textContent = split.total_rejected.toLocaleString();
-      document.getElementById("nodeDupCount").textContent = split.total_duplicates.toLocaleString();
+      document.getElementById("nodeDupBadge").textContent = `Dup Skipped: ${split.total_duplicates.toLocaleString()}`;
       document.getElementById("nodeAlertCount").textContent = split.total_alerts.toLocaleString();
 
-      // Tab badges
       document.getElementById("tabCount_cost_anomaly_alerts").textContent = split.total_alerts;
       document.getElementById("tabCount_api_usage").textContent = split.total_clean;
       document.getElementById("tabCount_rejected_events").textContent = split.total_rejected;
       document.getElementById("tabCount_etl_run_audit").textContent = split.total_runs;
-
-      // Latest run info
-      if (split.latest_run) {
-        const lr = split.latest_run;
-        document.getElementById("nodeLatestBatch").textContent = `raw: ${lr.raw_count} (run #${lr.run_id})`;
-        document.getElementById("nodeLatestBatchDesc").textContent =
-          `Last batch @ ${lr.run_at} UTC -> clean=${lr.clean_count}, rejected=${lr.rejected_count}, dup=${lr.duplicate_count}, alerts=${lr.alert_count}`;
-      }
-
-      const qBadge = document.getElementById("qualityBadge");
-      if (split.total_runs > 0) {
-        const allPass = split.quality_pass_runs === split.total_runs;
-        qBadge.className = `pill ${allPass ? "pill-green" : "pill-amber"}`;
-        qBadge.textContent = `Quality Audit: ${split.quality_pass_runs}/${split.total_runs} batches passed`;
-      }
-
-      // Service breakdown mini chips inside api_usage node
-      const chipsHtml = services
-        .map((s) => `<span class="mini-chip">${escapeHtml(s.service_id)}: ${s.total_events}</span>`)
-        .join("");
-      document.getElementById("serviceMiniChips").innerHTML = chipsHtml;
-
-      // Rejection reason chips
-      if (split.rejection_reasons.length > 0) {
-        document.getElementById("rejectionReasonChips").innerHTML = split.rejection_reasons
-          .map((r) => `<span class="mini-chip">${escapeHtml(r.rejection_reason)} (${r.count})</span>`)
-          .join("");
-      } else {
-        document.getElementById("rejectionReasonChips").innerHTML = `<span class="mini-chip">No invalid events yet</span>`;
-      }
-
-      // Proportional split bar using audit totals
-      const raw = split.total_raw || 0;
-      const clean = split.audit_clean || 0;
-      const rejected = split.audit_rejected || 0;
-      const dup = split.total_duplicates || 0;
-      document.getElementById("splitFormulaText").textContent =
-        `${raw} raw = ${clean} clean + ${rejected} rejected + ${dup} duplicate`;
-
-      if (raw > 0) {
-        const pClean = (clean / raw) * 100;
-        const pRej = (rejected / raw) * 100;
-        const pDup = (dup / raw) * 100;
-        document.getElementById("barClean").style.width = `${pClean}%`;
-        document.getElementById("barRejected").style.width = `${pRej}%`;
-        document.getElementById("barDup").style.width = `${pDup}%`;
-        document.getElementById("pctClean").textContent = `${pClean.toFixed(1)}%`;
-        document.getElementById("pctRejected").textContent = `${pRej.toFixed(1)}%`;
-        document.getElementById("pctDup").textContent = `${pDup.toFixed(1)}%`;
-      } else {
-        document.getElementById("barClean").style.width = "100%";
-        document.getElementById("barRejected").style.width = "0%";
-        document.getElementById("barDup").style.width = "0%";
-        document.getElementById("pctClean").textContent = "0%";
-        document.getElementById("pctRejected").textContent = "0%";
-        document.getElementById("pctDup").textContent = "0%";
-      }
     }
 
     function renderServiceCards(services) {
+      const ordered = [...services].sort((a, b) => {
+        const ia = SERVICE_ORDER.indexOf(a.service_id);
+        const ib = SERVICE_ORDER.indexOf(b.service_id);
+        return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+      });
+
       const container = document.getElementById("serviceCards");
-      container.innerHTML = services.map((s) => {
+      container.innerHTML = ordered.map((s) => {
         const budgetBarW = Math.min(s.budget_percent_5m, 100);
         const errBarW = Math.min(s.error_percent_5m, 100);
         const budgetColor = s.budget_percent_5m > 20 ? "var(--red)" : "var(--green)";
@@ -1123,151 +890,82 @@
 
         return `
           <div class="service-card ${s.is_anomaly ? "is-anomaly" : ""}">
-            <div class="svc-top">
-              <div>
-                <div class="svc-name">${escapeHtml(s.service_name)}</div>
-                <div class="svc-team">${escapeHtml(s.team_name)} (${escapeHtml(s.service_id)})</div>
-              </div>
+            <div class="svc-header">
+              <div class="svc-name" title="${escapeHtml(s.service_id)}">${escapeHtml(s.service_id)}</div>
               <span class="pill ${s.is_anomaly ? "pill-red" : "pill-green"}">
                 ${s.is_anomaly ? "ANOMALY" : "NORMAL"}
               </span>
             </div>
 
-            <div class="meter-row">
+            <div class="meter-block">
               <div class="meter-label">
-                <span>5m Spend vs $${s.hourly_budget_usd.toFixed(2)}/hr Budget</span>
-                <strong>$${s.spend_5m.toFixed(3)} (${s.budget_percent_5m.toFixed(1)}%)</strong>
+                <span>5m Spend</span>
+                <strong>$${s.spend_5m.toFixed(2)} / $${s.hourly_budget_usd.toFixed(2)} hr</strong>
               </div>
               <div class="meter-track">
                 <div class="meter-fill" style="width:${budgetBarW}%; background:${budgetColor};"></div>
-                <div class="meter-threshold" style="left:20%;" title="20% anomaly threshold"></div>
+                <div class="meter-threshold" style="left:20%;" title="20% budget threshold"></div>
               </div>
             </div>
 
-            <div class="meter-row">
+            <div class="meter-block">
               <div class="meter-label">
-                <span>5m Error Rate (5xx)</span>
+                <span>5m Error Rate</span>
                 <strong>${s.error_percent_5m.toFixed(1)}%</strong>
               </div>
               <div class="meter-track">
                 <div class="meter-fill" style="width:${errBarW}%; background:${errColor};"></div>
-                <div class="meter-threshold" style="left:10%;" title="10% error anomaly threshold"></div>
+                <div class="meter-threshold" style="left:10%;" title="10% error threshold"></div>
               </div>
-            </div>
-
-            <div class="svc-stats">
-              <span>5m Events<b>${s.events_5m}</b></span>
-              <span>5m Avg Latency<b>${Math.round(s.avg_latency_5m)} ms</b></span>
-              <span>Total Stored<b>${s.total_events} ($${s.total_cost_usd.toFixed(2)})</b></span>
             </div>
           </div>
         `;
       }).join("");
     }
 
-    function renderTimelineChart(timeline) {
-      const svg = document.getElementById("timelineSvg");
-      const summary = document.getElementById("timelineSummary");
-      if (!timeline || timeline.length === 0) {
-        summary.textContent = "No recent events";
-        svg.innerHTML = `<text x="250" y="70" text-anchor="middle" fill="#64748b" font-size="12">Waiting for clean events in api_usage...</text>`;
-        return;
-      }
-
-      const maxCost = Math.max(...timeline.map((t) => t.total_cost), 0.05);
-      const totalWindowCost = timeline.reduce((acc, t) => acc + t.total_cost, 0);
-      const totalWindowErr = timeline.reduce((acc, t) => acc + t.error_count, 0);
-      summary.textContent = `$${totalWindowCost.toFixed(2)} • ${totalWindowErr} errors`;
-
-      const padL = 38, padR = 12, padT = 12, padB = 22;
-      const w = 500 - padL - padR;
-      const h = 130 - padT - padB;
-      const barW = Math.max(8, Math.min(24, w / timeline.length - 4));
-      const step = w / timeline.length;
-
-      let html = `
-        <line x1="${padL}" y1="${padT + h}" x2="${500 - padR}" y2="${padT + h}" stroke="#26334d" />
-        <text x="${padL - 5}" y="${padT + 8}" text-anchor="end" fill="#64748b" font-size="10">$${maxCost.toFixed(2)}</text>
-        <text x="${padL - 5}" y="${padT + h}" text-anchor="end" fill="#64748b" font-size="10">$0</text>
-      `;
-
-      timeline.forEach((pt, idx) => {
-        const x = padL + idx * step + (step - barW) / 2;
-        const barH = Math.max(2, (pt.total_cost / maxCost) * h);
-        const y = padT + h - barH;
-        const hasErr = pt.error_count > 0;
-        const fill = pt.total_cost > 0.5 || hasErr ? "#f43f5e" : "#10b981";
-
-        html += `
-          <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${barH.toFixed(1)}" rx="3" fill="${fill}" opacity="0.88">
-            <title>${pt.minute_bucket} UTC: $${pt.total_cost.toFixed(3)}, ${pt.event_count} events, ${pt.error_count} errors</title>
-          </rect>
-        `;
-        if (idx % Math.ceil(timeline.length / 6) === 0 || idx === timeline.length - 1) {
-          html += `<text x="${(x + barW / 2).toFixed(1)}" y="${130 - 5}" text-anchor="middle" fill="#94a3b8" font-size="9.5">${pt.minute_bucket}</text>`;
-        }
-      });
-
-      svg.innerHTML = html;
-    }
-
-    function renderRunsChart(runs) {
-      const svg = document.getElementById("runsSvg");
-      if (!runs || runs.length === 0) {
-        svg.innerHTML = `<text x="250" y="60" text-anchor="middle" fill="#64748b" font-size="12">No ETL runs logged yet.</text>`;
-        return;
-      }
-
-      const maxRaw = Math.max(...runs.map((r) => r.raw_count), 1);
-      const padL = 34, padR = 12, padT = 10, padB = 20;
-      const w = 500 - padL - padR;
-      const h = 110 - padT - padB;
-      const step = w / runs.length;
-      const barW = Math.max(10, Math.min(28, step - 6));
-
-      let html = `
-        <line x1="${padL}" y1="${padT + h}" x2="${500 - padR}" y2="${padT + h}" stroke="#26334d" />
-        <text x="${padL - 5}" y="${padT + 8}" text-anchor="end" fill="#64748b" font-size="10">${maxRaw}</text>
-      `;
-
-      runs.forEach((r, idx) => {
-        const x = padL + idx * step + (step - barW) / 2;
-        const cleanH = (r.clean_count / maxRaw) * h;
-        const rejH = (r.rejected_count / maxRaw) * h;
-        const dupH = (r.duplicate_count / maxRaw) * h;
-
-        let curY = padT + h;
-        if (cleanH > 0) {
-          curY -= cleanH;
-          html += `<rect x="${x}" y="${curY}" width="${barW}" height="${cleanH}" fill="#10b981"><title>Run #${r.run_id}: ${r.clean_count} clean</title></rect>`;
-        }
-        if (rejH > 0) {
-          curY -= rejH;
-          html += `<rect x="${x}" y="${curY}" width="${barW}" height="${rejH}" fill="#f59e0b"><title>Run #${r.run_id}: ${r.rejected_count} rejected</title></rect>`;
-        }
-        if (dupH > 0) {
-          curY -= dupH;
-          html += `<rect x="${x}" y="${curY}" width="${barW}" height="${dupH}" fill="#38bdf8"><title>Run #${r.run_id}: ${r.duplicate_count} duplicate</title></rect>`;
-        }
-        html += `<text x="${x + barW / 2}" y="${110 - 5}" text-anchor="middle" fill="#94a3b8" font-size="9.5">#${r.run_id}</text>`;
-      });
-
-      svg.innerHTML = html;
-    }
-
-    function selectTableTab(tableName, clickedEl) {
+    function selectTableTab(tableName) {
       currentTable = tableName;
       document.querySelectorAll(".tab-btn").forEach((btn) => {
         btn.classList.toggle("active", btn.dataset.table === tableName);
       });
-      if (clickedEl && clickedEl.classList.contains("flow-node")) {
-        document.querySelectorAll(".flow-node").forEach((n) => n.classList.remove("selected"));
-        clickedEl.classList.add("selected");
-        document.getElementById("tableTabs").scrollIntoView({ behavior: "smooth", block: "nearest" });
-      }
       const filterVisible = tableName === "api_usage" || tableName === "cost_anomaly_alerts";
       document.getElementById("serviceFilter").disabled = !filterVisible;
       loadSelectedTable();
+    }
+
+    function formatCell(row, col) {
+      const val = row[col.key];
+      if (val === null || val === undefined) {
+        return `<td class="mono" style="color:var(--text-dim);">—</td>`;
+      }
+      if (col.type === "status") {
+        const cls = val >= 500 ? "pill-red" : "pill-green";
+        return `<td><span class="pill ${cls} mono">${val}</span></td>`;
+      }
+      if (col.type === "quality") {
+        const pass = Boolean(val);
+        return `<td><span class="pill ${pass ? "pill-green" : "pill-red"}">${pass ? "PASS" : "FAIL"}</span></td>`;
+      }
+      if (col.type === "json") {
+        const text = typeof val === "string" ? val : JSON.stringify(val);
+        return `<td class="json-cell" title="${escapeHtml(text)}">${escapeHtml(text)}</td>`;
+      }
+      if (col.type === "usd") {
+        const digits = Number(val) >= 0.1 ? 2 : 4;
+        return `<td class="mono">$${Number(val).toFixed(digits)}</td>`;
+      }
+      if (col.type === "pct") {
+        return `<td class="mono">${Number(val).toFixed(1)}%</td>`;
+      }
+      if (col.type === "ms") {
+        return `<td class="mono">${val} ms</td>`;
+      }
+      if (col.type === "short_id") {
+        const str = String(val);
+        const short = str.length > 10 ? `${str.slice(0, 8)}...` : str;
+        return `<td class="mono" title="${escapeHtml(str)}">${escapeHtml(short)}</td>`;
+      }
+      return `<td class="mono">${escapeHtml(val)}</td>`;
     }
 
     async function loadSelectedTable() {
@@ -1285,36 +983,14 @@
 
       if (!data.rows || data.rows.length === 0) {
         thead.innerHTML = "";
-        tbody.innerHTML = `<tr><td style="color:var(--text-muted); padding:16px;">No rows in <code>${escapeHtml(currentTable)}</code> yet.</td></tr>`;
+        tbody.innerHTML = `<tr><td style="color:var(--text-muted); padding:18px;">No rows in <code>${escapeHtml(currentTable)}</code> yet.</td></tr>`;
         return;
       }
 
-      const cols = Object.keys(data.rows[0]);
-      thead.innerHTML = `<tr>${cols.map((c) => `<th>${escapeHtml(c)}</th>`).join("")}</tr>`;
+      const cols = TABLE_COLUMNS[currentTable] || Object.keys(data.rows[0]).map((k) => ({ key: k, label: k }));
+      thead.innerHTML = `<tr>${cols.map((c) => `<th>${escapeHtml(c.label)}</th>`).join("")}</tr>`;
       tbody.innerHTML = data.rows.map((row) => {
-        const tds = cols.map((col) => {
-          const val = row[col];
-          if (col === "status_code") {
-            const cls = val >= 500 ? "pill-red" : "pill-green";
-            return `<td><span class="pill ${cls} mono">${val}</span></td>`;
-          }
-          if (col === "quality_pass") {
-            const pass = Boolean(val);
-            return `<td><span class="pill ${pass ? "pill-green" : "pill-red"}">${pass ? "PASS" : "FAIL"}</span></td>`;
-          }
-          if (col === "raw_payload") {
-            const text = typeof val === "string" ? val : JSON.stringify(val);
-            return `<td class="json-cell" title="${escapeHtml(text)}">${escapeHtml(text)}</td>`;
-          }
-          if (col === "cost_usd" || col === "spend_last_5_min" || col === "hourly_budget_usd") {
-            return `<td class="mono">$${Number(val).toFixed(4)}</td>`;
-          }
-          if (col === "budget_percent" || col === "error_percent") {
-            return `<td class="mono">${Number(val).toFixed(2)}%</td>`;
-          }
-          return `<td class="mono">${escapeHtml(val)}</td>`;
-        }).join("");
-        return `<tr>${tds}</tr>`;
+        return `<tr>${cols.map((c) => formatCell(row, c)).join("")}</tr>`;
       }).join("");
     }
 
@@ -1322,10 +998,8 @@
       const res = await fetch("/api/overview");
       const data = await res.json();
       renderControlAndStatus(data);
-      renderPipelineSplit(data);
+      renderPipelineSummary(data);
       renderServiceCards(data.services_breakdown);
-      renderTimelineChart(data.timeline);
-      renderRunsChart(data.recent_runs);
     }
 
     async function refreshAll() {
